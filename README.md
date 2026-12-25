@@ -61,11 +61,11 @@ See [`@keyvhq/memoize`](https://github.com/microlinkhq/keyv/tree/master/packages
 
 Type: `object`
 
-Any option provided here will be passed to [reachable-url](https://github.com/Kikobeats/reachable-url), which forwards it to [got 16](https://github.com/sindresorhus/got#documentation), except for `maxBody`: the number of body bytes to download, `0` by default. got refuses an option it does not know, and the URL then counts as not reachable.
+Any option provided here will be passed to [reachable-url](https://github.com/Kikobeats/reachable-url), which forwards it to [got 16](https://github.com/sindresorhus/got#documentation), except for `maxBody`: the number of body bytes you ask for, `0` by default. got refuses an option it does not know, and the URL then counts as not reachable.
 
 The options apply when the request is made, not when the result comes from the cache or from a call already in flight for the same URL. A URL that failed because of a wrong option stays cached as not reachable until its TTL ends, or as long as the store keeps it when there is no `ttl`, so delete its entry after correcting the option.
 
-When a URL answers a request with `maxBody` above `0`, `body` is a `Buffer`, whatever `responseType` says. It holds at most `maxBody` bytes, unless you set the `cache` option or an `init` or `afterResponse` hook, which need the whole response. When the request fails, there is no `body`. Parse it yourself once it holds the whole response: `JSON.parse(body)`.
+A `body` is never parsed: it is a `Buffer`, whatever `responseType` says, and a request that nothing answers has none. With `maxBody` above `0`, it holds at most that many bytes. The `cache` option and the `init` and `afterResponse` hooks need the whole response, so with them you get all of it, whatever `maxBody` is. Parse it yourself once it holds the whole response: `JSON.parse(body)`.
 
 ## License
 

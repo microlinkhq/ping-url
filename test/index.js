@@ -136,14 +136,16 @@ for (const [option, gotOpts] of Object.entries({
   'init hook': { hooks: { init: [() => {}] } },
   'afterResponse hook': { hooks: { afterResponse: [res => res] } }
 })) {
-  test(`the body is not cut with the ${option}`, async t => {
-    const url = await serveJson(t)
-    const pingUrl = createPingUrl({ store: new Map() })
+  for (const maxBody of [0, 3]) {
+    test(`the whole body is read with the ${option} and maxBody ${maxBody}`, async t => {
+      const url = await serveJson(t)
+      const pingUrl = createPingUrl({ store: new Map() })
 
-    const { body } = await pingUrl(url, { maxBody: 3, ...gotOpts })
+      const { body } = await pingUrl(url, { maxBody, ...gotOpts })
 
-    t.deepEqual(body, Buffer.from(JSON_BODY))
-  })
+      t.deepEqual(body, Buffer.from(JSON_BODY))
+    })
+  }
 }
 
 test('a failed request has no body', async t => {
