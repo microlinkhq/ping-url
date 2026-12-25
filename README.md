@@ -65,7 +65,7 @@ Any option provided here will be passed to [reachable-url](https://github.com/Ki
 
 The options apply when the request is made, not when the result comes from the cache or from a call already in flight for the same URL. A URL that failed because of a wrong option stays cached as not reachable until its TTL ends, or as long as the store keeps it when there is no `ttl`, so delete its entry after correcting the option.
 
-When a URL answers a request with `maxBody` above `0`, `body` is a `Buffer` of at most that many bytes, whatever `responseType` says. When the request fails, there is no `body`. Parse it yourself once it holds the whole response: `JSON.parse(body)`.
+When a URL answers a request with `maxBody` above `0`, `body` is a `Buffer`, whatever `responseType` says. It holds at most `maxBody` bytes, unless you set the `cache` option or an `init` or `afterResponse` hook, which need the whole response. When the request fails, there is no `body`. Parse it yourself once it holds the whole response: `JSON.parse(body)`.
 
 ## License
 

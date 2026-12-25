@@ -131,6 +131,21 @@ test('the body holds at most maxBody bytes', async t => {
   t.deepEqual(body, Buffer.from(JSON_BODY.slice(0, 3)))
 })
 
+for (const [option, gotOpts] of Object.entries({
+  cache: { cache: new Map() },
+  'init hook': { hooks: { init: [() => {}] } },
+  'afterResponse hook': { hooks: { afterResponse: [res => res] } }
+})) {
+  test(`the body is not cut with the ${option}`, async t => {
+    const url = await serveJson(t)
+    const pingUrl = createPingUrl({ store: new Map() })
+
+    const { body } = await pingUrl(url, { maxBody: 3, ...gotOpts })
+
+    t.deepEqual(body, Buffer.from(JSON_BODY))
+  })
+}
+
 test('a failed request has no body', async t => {
   const url = await serveJson(t)
   const pingUrl = createPingUrl({ store: new Map() })
