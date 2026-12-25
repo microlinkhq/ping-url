@@ -131,6 +131,40 @@ test('the body holds at most maxBody bytes', async t => {
   t.deepEqual(body, Buffer.from(JSON_BODY.slice(0, 3)))
 })
 
+for (const [option, gotOpts] of Object.entries({
+  cache: { cache: new Map() },
+  'init hook': { hooks: { init: [() => {}] } },
+  'afterResponse hook': { hooks: { afterResponse: [res => res] } }
+})) {
+  test(`maxBody does not cut the body with the ${option}`, async t => {
+    const url = await serveJson(t)
+    const pingUrl = createPingUrl({ store: new Map() })
+
+    const { body } = await pingUrl(url, { maxBody: 3, ...gotOpts })
+
+    t.deepEqual(body, Buffer.from(JSON_BODY))
+  })
+}
+
+test('an afterResponse hook can replace the body', async t => {
+  const url = await serveJson(t)
+  const pingUrl = createPingUrl({ store: new Map() })
+  const afterResponse = [res => Object.assign(res, { body: 'replaced' })]
+
+  const { body } = await pingUrl(url, { hooks: { afterResponse } })
+
+  t.is(body, 'replaced')
+})
+
+test('resolveBodyOnly has no effect', async t => {
+  const url = await serveJson(t)
+  const pingUrl = createPingUrl({ store: new Map() })
+
+  const { statusCode } = await pingUrl(url, { resolveBodyOnly: true })
+
+  t.is(statusCode, 200)
+})
+
 test('a failed request has no body', async t => {
   const url = await serveJson(t)
   const pingUrl = createPingUrl({ store: new Map() })
