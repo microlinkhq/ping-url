@@ -61,11 +61,11 @@ See [`@keyvhq/memoize`](https://github.com/microlinkhq/keyv/tree/master/packages
 
 Type: `object`
 
-Any option provided here will be passed to [reachable-url](https://github.com/Kikobeats/reachable-url), which forwards it to [got 16](https://github.com/sindresorhus/got#documentation). got refuses an option it does not know, and the URL then counts as not reachable.
+Any option provided here will be passed to [reachable-url](https://github.com/Kikobeats/reachable-url), which forwards it to [got 16](https://github.com/sindresorhus/got#documentation), except for `maxBody`: the number of body bytes to download, `0` by default. got refuses an option it does not know, and the URL then counts as not reachable.
 
-The options apply when the request is made, not when the result comes from the cache. A URL that failed because of a wrong option stays cached as not reachable until its TTL ends, so delete its entry after correcting the option.
+The options apply when the request is made, not when the result comes from the cache or from a call already in flight for the same URL. A URL that failed because of a wrong option stays cached as not reachable until its TTL ends, or as long as the store keeps it when there is no `ttl`, so delete its entry after correcting the option.
 
-When you ask for the body with `maxBody`, it is always a `Buffer`, whatever `responseType` says. Parse it yourself: `JSON.parse(body)`.
+When a URL answers a request with `maxBody` above `0`, `body` is a `Buffer` of at most that many bytes, whatever `responseType` says. When the request fails, there is no `body`. Parse it yourself once it holds the whole response: `JSON.parse(body)`.
 
 ## License
 

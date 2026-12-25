@@ -1,5 +1,7 @@
 'use strict'
 
+const { once } = require('node:events')
+const http = require('node:http')
 const test = require('ava')
 
 const createPingUrl = require('..')
@@ -62,4 +64,78 @@ test('.isReachable treats a bare redirect as unfinished', t => {
   t.false(createPingUrl.isReachable({ statusCode: 404 }))
   t.false(createPingUrl.isReachable({ statusCode: 302 }))
   t.true(createPingUrl.isReachable({ statusCode: 302, followRedirect: false }))
+})
+
+const JSON_BODY = '{"a":1}'
+
+const serveJson = async t => {
+  const server = http.createServer((req, res) => res.end(JSON_BODY))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.teardown(() => server.close())
+  return `http://127.0.0.1:${server.address().port}`
+}
+
+test('an option got does not know makes the URL not reachable', async t => {
+  const url = await serveJson(t)
+  const pingUrl = createPingUrl({ store: new Map() })
+
+  const { statusCode } = await pingUrl(url, { unknownOption: true })
+
+  t.is(statusCode, 404)
+})
+
+test('a failure is cached without expiration when there is no ttl', async t => {
+  const url = await serveJson(t)
+  const cache = new Map()
+  const pingUrl = createPingUrl({ store: cache })
+
+  await pingUrl(url, { unknownOption: true })
+  const { statusCode } = await pingUrl(url)
+
+  t.is(statusCode, 404)
+  t.is(JSON.parse(cache.get(url)).expires, null)
+})
+
+test('a call in flight for the same URL is shared whatever the options', async t => {
+  const url = await serveJson(t)
+  const pingUrl = createPingUrl({ store: new Map() })
+
+  const [, { statusCode }] = await Promise.all([
+    pingUrl(url, { unknownOption: true }),
+    pingUrl(url)
+  ])
+
+  t.is(statusCode, 404)
+})
+
+test('the body is a buffer whatever responseType says', async t => {
+  const url = await serveJson(t)
+  const cache = new Map()
+  const pingUrl = createPingUrl({ store: cache })
+  const opts = { maxBody: Infinity, responseType: 'json' }
+
+  const miss = await pingUrl(url, opts)
+  const hit = await pingUrl(url, opts)
+
+  t.deepEqual(miss.body, Buffer.from(JSON_BODY))
+  t.deepEqual(hit.body, Buffer.from(JSON_BODY))
+})
+
+test('the body holds at most maxBody bytes', async t => {
+  const url = await serveJson(t)
+  const pingUrl = createPingUrl({ store: new Map() })
+
+  const { body } = await pingUrl(url, { maxBody: 3 })
+
+  t.deepEqual(body, Buffer.from(JSON_BODY.slice(0, 3)))
+})
+
+test('a failed request has no body', async t => {
+  const url = await serveJson(t)
+  const pingUrl = createPingUrl({ store: new Map() })
+
+  const { body } = await pingUrl(url, { maxBody: 100, unknownOption: true })
+
+  t.is(body, undefined)
 })
