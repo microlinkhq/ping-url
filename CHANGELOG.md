@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.0.0 (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* Node.js 22.12 or later is needed, and `gotOpts` follows got 16.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+
+### Features
+
+* use reachable-url 3 ([#53](https://github.com/microlinkhq/ping-url/issues/53)) ([d8572a5](https://github.com/microlinkhq/ping-url/commit/d8572a54e255cafc1279666a7f100e00fa45b3bc))
+
 ### 1.5.3 (2026-12-03)
 
 ### 1.5.2 (2026-10-28)
