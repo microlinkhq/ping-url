@@ -69,7 +69,10 @@ test('.isReachable treats a bare redirect as unfinished', t => {
 const JSON_BODY = '{"a":1}'
 
 const serveJson = async t => {
-  const server = http.createServer((req, res) => res.end(JSON_BODY))
+  const server = http.createServer((req, res) => {
+    if (req.url === '/missing') res.statusCode = 404
+    res.end(JSON_BODY)
+  })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.teardown(() => server.close())
@@ -146,21 +149,58 @@ for (const [option, gotOpts] of Object.entries({
   })
 }
 
-test('an afterResponse hook can replace the body', async t => {
-  const url = await serveJson(t)
-  const pingUrl = createPingUrl({ store: new Map() })
-  const afterResponse = [res => Object.assign(res, { body: 'replaced' })]
+const replaceBody = response => Object.assign(response, { body: 'replaced' })
 
-  const { body } = await pingUrl(url, { hooks: { afterResponse } })
+for (const [
+  hook,
+  { path = '', gotOpts, expected = 'replaced' }
+] of Object.entries({
+    init: {
+      gotOpts: {
+        maxBody: 100,
+        hooks: { init: [opts => (opts.responseType = 'json')] }
+      },
+      expected: JSON.parse(JSON_BODY)
+    },
+    beforeRequest: {
+      gotOpts: {
+        maxBody: Infinity,
+        hooks: {
+          beforeRequest: [
+            () => ({ statusCode: 200, headers: {}, body: 'replaced' })
+          ]
+        }
+      }
+    },
+    beforeError: {
+      path: '/missing',
+      gotOpts: {
+        maxBody: Infinity,
+        hooks: { beforeError: [error => replaceBody(error.response) && error] }
+      }
+    },
+    afterResponse: {
+      gotOpts: { hooks: { afterResponse: [replaceBody] } }
+    }
+  })) {
+  test(`the body is not a buffer when the ${hook} hook changes it`, async t => {
+    const url = await serveJson(t)
+    const pingUrl = createPingUrl({ store: new Map() })
 
-  t.is(body, 'replaced')
-})
+    const { body } = await pingUrl(url + path, gotOpts)
+
+    t.deepEqual(body, expected)
+  })
+}
 
 test('resolveBodyOnly has no effect', async t => {
   const url = await serveJson(t)
   const pingUrl = createPingUrl({ store: new Map() })
 
-  const { statusCode } = await pingUrl(url, { resolveBodyOnly: true })
+  const { statusCode } = await pingUrl(url, {
+    maxBody: Infinity,
+    resolveBodyOnly: true
+  })
 
   t.is(statusCode, 200)
 })
