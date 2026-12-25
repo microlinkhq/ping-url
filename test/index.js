@@ -69,7 +69,10 @@ test('.isReachable treats a bare redirect as unfinished', t => {
 const JSON_BODY = '{"a":1}'
 
 const serveJson = async t => {
-  const server = http.createServer((req, res) => res.end(JSON_BODY))
+  const server = http.createServer((req, res) => {
+    if (req.url === '/missing') res.statusCode = 404
+    res.end(JSON_BODY)
+  })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.teardown(() => server.close())
@@ -129,6 +132,87 @@ test('the body holds at most maxBody bytes', async t => {
   const { body } = await pingUrl(url, { maxBody: 3 })
 
   t.deepEqual(body, Buffer.from(JSON_BODY.slice(0, 3)))
+})
+
+for (const [option, gotOpts] of Object.entries({
+  cache: { cache: new Map() },
+  'init hook': { hooks: { init: [() => {}] } },
+  'afterResponse hook': { hooks: { afterResponse: [res => res] } }
+})) {
+  test(`maxBody does not cut the body with the ${option}`, async t => {
+    const url = await serveJson(t)
+    const pingUrl = createPingUrl({ store: new Map() })
+
+    const { body } = await pingUrl(url, { maxBody: 3, ...gotOpts })
+
+    t.deepEqual(body, Buffer.from(JSON_BODY))
+  })
+}
+
+const replaceBody = response => Object.assign(response, { body: 'replaced' })
+
+const bodyChangingHooks = {
+  init: {
+    gotOpts: {
+      maxBody: 100,
+      hooks: { init: [opts => (opts.responseType = 'json')] }
+    },
+    expected: JSON.parse(JSON_BODY)
+  },
+  beforeRequest: {
+    gotOpts: {
+      maxBody: Infinity,
+      hooks: {
+        beforeRequest: [
+          () => ({ statusCode: 200, headers: {}, body: 'replaced' })
+        ]
+      }
+    },
+    expected: 'replaced'
+  },
+  beforeError: {
+    path: '/missing',
+    gotOpts: {
+      maxBody: Infinity,
+      hooks: {
+        beforeError: [
+          error => {
+            replaceBody(error.response)
+            return error
+          }
+        ]
+      }
+    },
+    expected: 'replaced'
+  },
+  afterResponse: {
+    gotOpts: { hooks: { afterResponse: [replaceBody] } },
+    expected: 'replaced'
+  }
+}
+
+for (const [hook, testCase] of Object.entries(bodyChangingHooks)) {
+  test(`the body is not a buffer when the ${hook} hook changes it`, async t => {
+    const { path = '', gotOpts, expected } = testCase
+    const url = await serveJson(t)
+    const pingUrl = createPingUrl({ store: new Map() })
+
+    const { body } = await pingUrl(url + path, gotOpts)
+
+    t.deepEqual(body, expected)
+  })
+}
+
+test('resolveBodyOnly has no effect', async t => {
+  const url = await serveJson(t)
+  const pingUrl = createPingUrl({ store: new Map() })
+
+  const { statusCode } = await pingUrl(url, {
+    maxBody: Infinity,
+    resolveBodyOnly: true
+  })
+
+  t.is(statusCode, 200)
 })
 
 test('a failed request has no body', async t => {
