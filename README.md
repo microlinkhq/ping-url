@@ -63,6 +63,10 @@ Type: `object`
 
 Any option provided here will be passed to [reachable-url](https://github.com/Kikobeats/reachable-url), which forwards it to [got 16](https://github.com/sindresorhus/got#documentation). got refuses an option it does not know, and the URL then counts as not reachable.
 
+The options apply when the request is made, not when the result comes from the cache. A URL that failed because of a wrong option stays cached as not reachable until its TTL ends, so delete its entry after correcting the option.
+
+When you ask for the body with `maxBody`, it is always a `Buffer`, whatever `responseType` says. Parse it yourself: `JSON.parse(body)`.
+
 ## License
 
 **@microlink/ping-url** © [Microlink](https://microlink.io), released under the [MIT](https://github.com/microlink/ping-url/blob/master/LICENSE.md) License.<br>
