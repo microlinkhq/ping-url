@@ -151,39 +151,49 @@ for (const [option, gotOpts] of Object.entries({
 
 const replaceBody = response => Object.assign(response, { body: 'replaced' })
 
-for (const [
-  hook,
-  { path = '', gotOpts, expected = 'replaced' }
-] of Object.entries({
-    init: {
-      gotOpts: {
-        maxBody: 100,
-        hooks: { init: [opts => (opts.responseType = 'json')] }
-      },
-      expected: JSON.parse(JSON_BODY)
+const bodyChangingHooks = {
+  init: {
+    gotOpts: {
+      maxBody: 100,
+      hooks: { init: [opts => (opts.responseType = 'json')] }
     },
-    beforeRequest: {
-      gotOpts: {
-        maxBody: Infinity,
-        hooks: {
-          beforeRequest: [
-            () => ({ statusCode: 200, headers: {}, body: 'replaced' })
-          ]
-        }
+    expected: JSON.parse(JSON_BODY)
+  },
+  beforeRequest: {
+    gotOpts: {
+      maxBody: Infinity,
+      hooks: {
+        beforeRequest: [
+          () => ({ statusCode: 200, headers: {}, body: 'replaced' })
+        ]
       }
     },
-    beforeError: {
-      path: '/missing',
-      gotOpts: {
-        maxBody: Infinity,
-        hooks: { beforeError: [error => replaceBody(error.response) && error] }
+    expected: 'replaced'
+  },
+  beforeError: {
+    path: '/missing',
+    gotOpts: {
+      maxBody: Infinity,
+      hooks: {
+        beforeError: [
+          error => {
+            replaceBody(error.response)
+            return error
+          }
+        ]
       }
     },
-    afterResponse: {
-      gotOpts: { hooks: { afterResponse: [replaceBody] } }
-    }
-  })) {
+    expected: 'replaced'
+  },
+  afterResponse: {
+    gotOpts: { hooks: { afterResponse: [replaceBody] } },
+    expected: 'replaced'
+  }
+}
+
+for (const [hook, testCase] of Object.entries(bodyChangingHooks)) {
   test(`the body is not a buffer when the ${hook} hook changes it`, async t => {
+    const { path = '', gotOpts, expected } = testCase
     const url = await serveJson(t)
     const pingUrl = createPingUrl({ store: new Map() })
 
